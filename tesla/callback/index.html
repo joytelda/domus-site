@@ -2,33 +2,45 @@
 <html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#100F15"><title>Domus · Ligação Tesla</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#15131B,#100F15 50%,#0D0C11);color:#F2F1F5;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif}.card{width:min(560px,90vw);padding:36px 32px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);box-shadow:0 20px 60px rgba(0,0,0,.45)}h1{margin:0 0 6px;font-size:28px;letter-spacing:-.5px}.muted{color:#9A97A4;font-size:14px;line-height:1.5}code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.code{display:block;margin:22px 0 16px;padding:18px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(245,165,36,.45);color:#F5B544;font-size:22px;word-break:break-all;text-align:center;user-select:all}button{appearance:none;border:0;border-radius:12px;padding:12px 22px;font-size:15px;font-weight:600;background:linear-gradient(180deg,#F7B53A,#E79A17);color:#1A1205;cursor:pointer}.err{color:#FF6B6B}</style></head>
 <body><main class="card">
 <h1>Domus · Ligação Tesla</h1>
-<div id="ok" hidden>
-  <p class="muted">Autorização concluída. Copia este código e cola-o em <strong>Domus → Definições → "Código de autorização"</strong>, depois carrega em "Trocar código".</p>
+<div id="redirecting" hidden>
+  <p class="muted" id="status">Autorização concluída. A abrir a Domus…</p>
+</div>
+<div id="fallback" hidden>
+  <p class="muted">Se a Domus não abriu sozinha, carrega em "Abrir a Domus". Em último caso, copia o código e cola-o em <strong>Domus → Conectores → Tesla → Avançado</strong>.</p>
+  <p><a id="open" href="#"><button type="button">Abrir a Domus</button></a></p>
   <span class="code" id="code"></span>
-  <button id="copy">Copiar</button> <span class="muted" id="copied"></span>
+  <button id="copy" type="button">Copiar código</button> <span class="muted" id="copied"></span>
 </div>
 <div id="bad" hidden>
   <p class="err" id="msg"></p>
-  <p class="muted">Volta à Domus e carrega outra vez em "Abrir login Tesla".</p>
+  <p class="muted">Volta à Domus e tenta ligar a Tesla outra vez.</p>
 </div>
-<p class="muted" id="state"></p>
 </main>
 <script>
 (function(){
   var q = new URLSearchParams(location.search);
   var code = q.get('code'), err = q.get('error'), state = q.get('state');
+  var $ = function(id){ return document.getElementById(id); };
+  var target = 'domus://tesla/callback?' + q.toString();
   if (code && !err) {
-    document.getElementById('code').textContent = code;
-    document.getElementById('ok').hidden = false;
-    document.getElementById('copy').onclick = function(){
-      var done = function(){ document.getElementById('copied').textContent = 'Copiado'; };
+    $('redirecting').hidden = false;
+    $('code').textContent = code;
+    $('open').href = target;
+    $('copy').onclick = function(){
+      var done = function(){ $('copied').textContent = 'Copiado'; };
       if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, done); else done();
     };
+    // Redireciona logo para a app; mostra a alternativa se a página continuar aberta.
+    window.location.replace(target);
+    setTimeout(function(){ $('status').textContent = 'A Domus deve ter aberto. Se não, usa as opções abaixo.'; $('fallback').hidden = false; }, 1500);
+  } else if (err) {
+    window.location.replace(target);
+    $('msg').textContent = 'A Tesla devolveu um erro: ' + err + (q.get('error_description') ? ' — ' + q.get('error_description') : '');
+    $('bad').hidden = false;
   } else {
-    document.getElementById('msg').textContent = err ? ('A Tesla devolveu um erro: ' + err + (q.get('error_description') ? ' — ' + q.get('error_description') : '')) : 'Não foi recebido nenhum código de autorização.';
-    document.getElementById('bad').hidden = false;
+    $('msg').textContent = 'Não foi recebido nenhum código de autorização.';
+    $('bad').hidden = false;
   }
-  if (state) document.getElementById('state').textContent = 'state: ' + state;
 })();
 </script>
 </body></html>
